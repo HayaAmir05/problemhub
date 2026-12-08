@@ -25,14 +25,14 @@ Other effects on `demo/insecure`:
 - **deploy-and-dast** never runs. That is the release gate (PCI DSS 6.5.1).
 
 All the issues above were checked locally with the same tool versions, and confirmed in CI:
-- `demo/insecure`, [run 47046093909](https://github.com/Ghina-Durrani/problemhub/actions/runs/47046093909): ❌ secrets, backend (Bandit + pip-audit), iac, compliance-gate (DF-01, DF-02, CO-02, CO-03), pre-commit (hadolint), images (backend). sonarqube and deploy-and-dast were skipped.
-- `demo/fixed`, [run 47046450252](https://github.com/Ghina-Durrani/problemhub/actions/runs/47046450252): ✅ every gate passed (deploy-and-dast skipped: not `main`).
+- `demo/insecure`, [run #6](https://github.com/HayaAmir05/problemhub/actions/runs/48131101906): ❌ secrets, backend (Bandit + pip-audit), iac, compliance-gate (DF-01, DF-02, CO-02, CO-03), pre-commit (hadolint), images (backend). sonarqube and deploy-and-dast were skipped.
+- `demo/fixed`, [run #9](https://github.com/HayaAmir05/problemhub/actions/runs/48133624075): ✅ every gate passed (deploy-and-dast skipped: not `main`).
 
 ## Pipeline weaknesses the demo uncovered
 
-The first `demo/insecure` run ([47042598701](https://github.com/Ghina-Durrani/problemhub/actions/runs/47042598701), 2026-12-03) was red, but for fewer reasons than expected. Two flaws in the pipeline itself were found and fixed in PR #5:
+The first `demo/insecure` run (2026-12-03) was red, but for fewer reasons than expected. Two flaws in the pipeline itself were found and fixed:
 
-1. **No `pipefail`: piped scanners could not fail.** Without an explicit `shell:`, GitHub runs steps with `bash -e`, so `conftest … | tee report.txt` took `tee`'s exit code (always 0). compliance-gate, pre-commit (hadolint) and pip-audit went green despite their findings. Before the fix this was also true on `main`, though `main` had no hidden findings (PR #5's own run stayed green). **Fix:** `defaults.run.shell: bash` makes GitHub use `bash -eo pipefail`.
+1. **No `pipefail`: piped scanners could not fail.** Without an explicit `shell:`, GitHub runs steps with `bash -e`, so `conftest … | tee report.txt` took `tee`'s exit code (always 0). compliance-gate, pre-commit (hadolint) and pip-audit went green despite their findings. Before the fix this was also true on `main`, though `main` had no hidden findings (its run after the fix stayed green). **Fix:** `defaults.run.shell: bash` makes GitHub use `bash -eo pipefail`.
 2. **Gitleaks scanned every branch.** Its default is `git log --all`, and `fetch-depth: 0` fetches all branches. Once `demo/insecure` existed, its deliberate fake key failed the secrets job on `main` and every other branch. **Fix:** scan the full history of the commit under test (`--log-opts="--full-history HEAD"`). Each branch's own run scans that branch.
 
 Lesson: a security gate has to be tested with a known-bad input, or a gate that "passes" might not be checking anything.

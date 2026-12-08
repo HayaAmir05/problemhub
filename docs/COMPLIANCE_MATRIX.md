@@ -4,9 +4,9 @@ Maps every security check we built to the **PCI DSS v4.0** and **HIPAA Security 
 
 > **This is control-to-check traceability, not a certification.** ProblemHub is not PCI DSS or HIPAA certified or audited, and it stores no card or health data. The table shows which automated check would give evidence for each control if the platform had to comply.
 
-**Latest green run on `main`:** [DevSecOps CI #47045153385](https://github.com/Ghina-Durrani/problemhub/actions/runs/47045153385), after PR #5. Every job passed, including deploy-and-dast. Reports are in its `reports-*` artifacts.
+**Latest green run on `main`:** [DevSecOps CI #8](https://github.com/HayaAmir05/problemhub/actions/runs/48133148351). Every job passed, including deploy-and-dast. Reports are in its `reports-*` artifacts.
 
-> **Fixed 2026-12-03 (PR #5):** before this date, steps that piped a scanner into `tee` (Conftest, `opa test`, hadolint/pre-commit, pip-audit, ruff, Trivy) could not fail their job, because there was no `pipefail`. The "Blocks deploy: yes" claims for those checks hold only from PR #5 onward. Earlier runs, such as 46921528704, do not prove them. The flaw was found by the insecure-vs-fixed demo (`docs/DEMO.md`).
+> **Fixed 2026-12-03:** before this date, steps that piped a scanner into `tee` (Conftest, `opa test`, hadolint/pre-commit, pip-audit, ruff, Trivy) could not fail their job, because there was no `pipefail`. The "Blocks deploy: yes" claims for those checks hold only from that fix onward. Earlier runs do not prove them. The flaw was found by the insecure-vs-fixed demo (`docs/DEMO.md`).
 
 **"Blocks deploy?" means:** the check runs in a CI job that `deploy-and-dast` depends on (`.github/workflows/ci.yml`), so a failure stops the staging deploy and the DAST scan. The `summary` job also fails the run. A *no* means the control is enforced at runtime or only reported.
 
