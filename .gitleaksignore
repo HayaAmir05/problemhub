@@ -1,0 +1,5 @@
+# Reviewed false positives (exact fingerprints: commit:file:rule:line). Anything new still fails.
+# test_me.py:56 - deliberately WRONG fake JWT secret, used to prove forged tokens get 401.
+818b9d79b8a14d636ad23cacf97f59ef1a5d185b:backend/tests/test_me.py:generic-api-key:56
+# e2e_auth.sh:87 - sed pattern that corrupts a session cookie in a negative test; no secret.
+818b9d79b8a14d636ad23cacf97f59ef1a5d185b:scripts/e2e_auth.sh:generic-api-key:87

@@ -1,0 +1,7 @@
+# TEST-ONLY overlay for docker-compose.prod.yml (used by scripts/e2e_staging.sh and CI).
+# Publishes the backend on 127.0.0.1 so the e2e suites can also call the API directly.
+# Never use it for a real deployment: there the backend must stay unreachable from outside.
+services:
+  backend:
+    ports:
+      - "127.0.0.1:8000:8000"

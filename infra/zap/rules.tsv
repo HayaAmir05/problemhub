@@ -1,0 +1,3 @@
+# ZAP baseline rule config (passed to zap-baseline.py -c): <plugin id> TAB <IGNORE|WARN|FAIL> TAB <note>
+# Pass/fail is decided by scripts/zap_gate.py + infra/zap/accepted-risks.tsv, not by this file.
+10116	IGNORE	"ZAP is Out of Date": informational, the scanner version is pinned on purpose

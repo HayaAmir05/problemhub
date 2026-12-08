@@ -1,0 +1,19 @@
+# Top-level runtime dependencies. Locked versions live in requirements.txt
+# Regenerate (inside Docker, nothing installed on host):
+#   docker run --rm -v "$PWD:/w" -w /w python:3.12-slim-bookworm \
+#     sh -c "pip install -q pip-tools && pip-compile -q --strip-extras requirements.in -o requirements.txt"
+fastapi
+uvicorn[standard]
+pydantic>=2
+pydantic-settings
+email-validator
+sqlalchemy>=2.0
+alembic
+psycopg[binary]
+google-auth
+requests
+pyjwt
+slowapi
+anthropic
+groq==1.7.0  # AI_MODE=groq (free provider for demos)
+prometheus-fastapi-instrumentator

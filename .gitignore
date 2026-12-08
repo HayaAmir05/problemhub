@@ -1,0 +1,21 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.next/
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+.DS_Store
+coverage/
+.cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+
+# Scanner output (CI uploads these as artifacts)
+reports/

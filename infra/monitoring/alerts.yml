@@ -1,0 +1,36 @@
+# Alert rules (shown in Prometheus "Alerts" and Grafana). Thresholds suit a small demo app.
+groups:
+  - name: problemhub
+    rules:
+      - alert: BackendDown
+        expr: up{job="backend"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: Backend is not answering /metrics
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="backend",status="5xx"}[5m]))
+            / clamp_min(sum(rate(http_requests_total{job="backend"}[5m])), 1e-9) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: More than 5% of API requests fail with 5xx
+
+      # Many 4xx (401/403/429) can mean brute force, scraping or an attack in progress.
+      - alert: SuspiciousClientErrors
+        expr: sum(rate(http_requests_total{job="backend",status="4xx"}[5m])) > 2
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: Unusually many 4xx responses (auth failures or rate limiting)
+
+      - alert: SlowApi
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(http_request_duration_seconds_bucket{job="backend"}[5m])) by (le)) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 95th percentile API latency above 1 second

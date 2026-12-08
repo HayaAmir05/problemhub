@@ -1,0 +1,7 @@
+# Accepted DAST findings: <plugin id> TAB <exact alert name> TAB <justification>
+# scripts/zap_gate.py fails on every Medium/High alert NOT listed here (matched by id AND name,
+# so other alerts from the same plugin, e.g. a missing CSP directive, still fail the build).
+10055	CSP: script-src unsafe-inline	Next.js inline bootstrap scripts; nonces would disable cached/PPR pages (docs/DECISIONS.md). XSS prevented at source: React escaping, no user HTML.
+10055	CSP: style-src unsafe-inline	Next.js/Tailwind inject inline styles; style injection cannot run script.
+10055	CSP: Wildcard Directive	img-src allows https: because project screenshots are user-supplied https URLs on any host (validated by the API). FUTURE: proxy images through /_next/image.
+10202	Absence of Anti-CSRF Tokens	Login/forms are Next.js server actions: Next rejects cross-origin POSTs (Origin vs Host) and cookies are SameSite=Lax. Verified: forged cross-origin login creates no session (docs/DECISIONS.md).

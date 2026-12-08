@@ -1,0 +1,5 @@
+# Hadolint (Dockerfile linter), run by pre-commit locally and in CI.
+# Fail on warnings and errors. Info-level hints are still printed but do not fail the build:
+# the only one today is DL3066 ("non-numeric USER"), and our users are created in the same image
+# (useradd/adduser), so the name always resolves. Non-root is enforced by Checkov + Conftest (DF-*).
+failure-threshold: warning

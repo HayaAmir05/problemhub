@@ -1,0 +1,173 @@
+# Production-like deployment on a laptop or VirtualBox VM (no cloud). See docs/08-DEVSECOPS.md.
+#   bash scripts/deploy.sh                              # build, start, wait for health
+#   DEPLOY_ENVIRONMENT=staging bash scripts/deploy.sh   # same, but mock login allowed (demo/CI)
+#   MONITORING=1 bash scripts/deploy.sh                 # + Prometheus and Grafana
+#
+# Network layout (enforced by infra/policies/compose.rego):
+#   browser -> caddy (only service with public ports, HTTPS) -> frontend -> backend -> db
+#   edge: caddy, frontend    app: frontend, backend, prometheus, grafana
+#   data: backend, db  (internal network: no route to the outside world at all)
+name: problemhub-prod
+
+x-hardening: &hardening
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  db:
+    <<: *hardening
+    image: postgres:16.6-alpine
+    user: postgres
+    env_file: ${ENV_FILE:-.env.prod} # secrets only in this gitignored file (scripts/gen-env.sh)
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    tmpfs:
+      - /var/run/postgresql:uid=70,gid=70
+      - /tmp
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+
+  backend:
+    <<: *hardening
+    build:
+      context: ./backend
+      target: runtime
+    image: problemhub-backend:${IMAGE_TAG:-local}
+    env_file: ${ENV_FILE:-.env.prod}
+    environment:
+      ENVIRONMENT: ${DEPLOY_ENVIRONMENT:-production}
+      FRONTEND_ORIGIN: ${SITE_URL:-https://localhost:8443}
+      # Only the frontend and Prometheus can reach the backend (no published port), so the
+      # X-Forwarded-For they send is trusted for per-IP rate limits.
+      FORWARDED_ALLOW_IPS: "*"
+    tmpfs:
+      - /tmp
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [app, data]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+
+  frontend:
+    <<: *hardening
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-https://localhost:8443}
+    image: problemhub-frontend:${IMAGE_TAG:-local}
+    env_file: ${ENV_FILE:-.env.prod}
+    environment:
+      NEXT_PUBLIC_SITE_URL: ${SITE_URL:-https://localhost:8443}
+      AUTH_URL: ${SITE_URL:-https://localhost:8443}
+      API_URL_INTERNAL: http://backend:8000/api/v1
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1001,gid=1001
+    depends_on:
+      backend: { condition: service_healthy }
+    networks: [edge, app]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 768M }
+
+  caddy:
+    <<: *hardening
+    image: caddy:2.10.2-alpine
+    user: "1000:1000"
+    # The caddy binary carries the file capability cap_net_bind_service; the kernel refuses to
+    # exec it if that capability is not in the bounding set. Only this one is added back.
+    cap_add:
+      - NET_BIND_SERVICE
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "--no-check-certificate", "https://localhost:8443/robots.txt"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    # Unprivileged ports inside the container: Caddy needs no root and no capabilities.
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+      - "${HTTPS_PORT:-8443}:8443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    tmpfs:
+      # Caddy's local CA + certificates. Regenerated on restart (local demo only).
+      - /data:uid=1000,gid=1000
+      - /config:uid=1000,gid=1000
+    depends_on:
+      frontend: { condition: service_healthy }
+    networks: [edge]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+
+  # ---------------- post-deploy monitoring (profile "monitoring") ----------------
+  prometheus:
+    <<: *hardening
+    profiles: [monitoring]
+    image: prom/prometheus:v3.7.3
+    user: "65534:65534"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    networks: [app]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 512M }
+
+  grafana:
+    <<: *hardening
+    profiles: [monitoring]
+    image: grafana/grafana:12.3.0
+    user: "472:0"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+    volumes:
+      - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    tmpfs:
+      - /tmp
+    # Admin UI only on this machine (127.0.0.1), never on the network.
+    ports:
+      - "127.0.0.1:3001:3000"
+    networks: [app]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+
+networks:
+  edge: {}
+  app: {}
+  data:
+    internal: true
+
+volumes:
+  pgdata: {}
+  promdata: {}
+  grafanadata: {}

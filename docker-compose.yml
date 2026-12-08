@@ -1,0 +1,61 @@
+# Local development stack (also used by CI as ephemeral staging).
+#   docker compose up --build                          # db + backend + frontend
+#   docker compose --profile test run --rm backend-test   # backend tests against a throwaway DB
+services:
+  db:
+    image: postgres:16.6-alpine
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+
+  backend:
+    build:
+      context: ./backend
+      target: runtime
+    env_file: .env
+    environment:
+      # Trust X-Forwarded-For only because the backend is reachable solely from the Docker
+      # network and this machine (port bound to 127.0.0.1 below), never from other hosts.
+      FORWARDED_ALLOW_IPS: "*"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    security_opt:
+      - no-new-privileges:true
+
+  backend-test:
+    profiles: ["test"]
+    build:
+      context: ./backend
+      target: test
+    env_file: .env
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/problemhub_test
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    env_file: .env
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  pgdata:
