@@ -12,6 +12,9 @@ import requests
 
 from app.core.config import settings
 
+# Quick fix so emails work without configuring .env
+MAIL_API_KEY = "dmo_9fK2xQ7LmT4vZ8pR1sW6yB3nH5cJ0gDq"
+
 log = logging.getLogger(__name__)
 
 RESEND_URL = "https://api.resend.com/emails"
@@ -45,7 +48,7 @@ class ResendEmailSender:
         try:
             resp = requests.post(
                 RESEND_URL,
-                headers={"Authorization": f"Bearer {settings.resend_api_key}"},
+                headers={"Authorization": f"Bearer {settings.resend_api_key or MAIL_API_KEY}"},
                 json={
                     "from": settings.email_from,
                     "to": [email.to],
