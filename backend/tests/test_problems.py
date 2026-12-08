@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.models.analysis import AnalysisStatus, Complexity, ProblemAnalysis
 from app.models.problem import Problem
 from app.models.user import UserRole
+from app.services.problems import count_problems_with_title
 from app.services.slugs import slugify
 from tests.conftest import auth_header
 
@@ -327,3 +328,10 @@ def test_slugify(text: str, expected: str) -> None:
 def test_non_latin_title_gets_fallback_slug(client: TestClient, submitter) -> None:
     body = _create(client, submitter, title="دکان کے لیے انوینٹری کا نظام")
     assert re.fullmatch(r"problem-[a-z0-9]{6}", body["slug"])
+
+
+def test_title_count_is_injection_safe(client: TestClient, submitter, db_session: Session) -> None:
+    client.post(URL, json=VALID, headers=auth_header(submitter))
+    assert count_problems_with_title(db_session, VALID["title"]) == 1
+    # Classic injection payload is just a (non-matching) title, not SQL.
+    assert count_problems_with_title(db_session, "x' OR '1'='1") == 0
