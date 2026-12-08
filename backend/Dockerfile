@@ -3,7 +3,7 @@
 # Base image pinned by tag AND digest (immutable). Update both together (Dependabot does).
 
 # ---------- builder: compile wheels for locked deps ----------
-FROM python:latest AS builder
+FROM python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS builder
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
 COPY requirements.txt .
@@ -13,7 +13,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip wheel --retries 10 --timeout 120 --wheel-dir /wheels -r requirements.txt
 
 # ---------- base: runtime deps + app code, non-root ----------
-FROM python:latest AS base
+FROM python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -45,6 +45,7 @@ CMD ["pytest", "--cov=app", "--cov-report=term-missing"]
 
 # ---------- runtime: final production image (default target) ----------
 FROM base AS runtime
+USER app
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD ["python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"]
 # Apply migrations, then serve. Single process is enough for the MVP.
