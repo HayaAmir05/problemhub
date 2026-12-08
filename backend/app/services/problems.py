@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import Select, func, select, text
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.analysis import AnalysisStatus, Complexity, ProblemAnalysis
@@ -296,5 +296,5 @@ def list_my_problems(db: Session, user: User) -> list[MyProblemItem]:
 
 def count_problems_with_title(db: Session, title: str) -> int:
     """How many problems already use this title (duplicate warning in the form)."""
-    query = "SELECT count(*) FROM problems WHERE title = '" + title + "'"
-    return db.execute(text(query)).scalar_one()
+    query = select(func.count()).select_from(Problem).where(Problem.title == title)
+    return db.execute(query).scalar_one()  # bound parameter, never string-built SQL
